@@ -81,12 +81,12 @@ def run_exp(exp_config: str, split_num: str, split_id: str, model_path: str, res
 
     config = get_config(exp_config, opts)
             
-    dataset = make_dataset(id_dataset=config.TASK_CONFIG.DATASET.TYPE, config=config.TASK_CONFIG.DATASET)
+    dataset = make_dataset(id_dataset=config.TASK_CONFIG.DATASET.TYPE, config=config.TASK_CONFIG.DATASET) #构建 dataset
     dataset.episodes.sort(key=lambda ep: ep.episode_id)
     np.random.seed(42)
     
     
-    dataset_split = dataset.get_splits(split_num)[split_id]
+    dataset_split = dataset.get_splits(split_num)[split_id] # 将 dataset 划分为 split_num 份，选择其中一份进行评估
     
     evaluate_agent(config, split_id, dataset_split, model_path, result_path, model_name, exp_save)
   
@@ -118,18 +118,18 @@ def evaluate_agent(config, split_id, dataset, model_path, result_path, model_nam
 
     count = 0
     
-      
+    # 评估循环，遍历所有 episode
     for _ in trange(num_episodes, desc=config.EVAL.IDENTIFICATION+"-{}".format(split_id)):
         obs = env.reset()
         iter_step = 0
         agent.reset()
 
                  
-        continuse_rotation_count = 0
-        last_dtg = 999
+        continuse_rotation_count = 0 # 连续无进展的旋转计数
+        last_dtg = 999 # 上一步的距离目标点距离，用于判断是否有进展
         while not env.episode_over:
             
-            info = env.get_metrics()
+            info = env.get_metrics() # 获取当前环境指标
             
             if info["distance_to_goal"] != last_dtg:
                 last_dtg = info["distance_to_goal"]

@@ -1,15 +1,15 @@
 #!/bin/bash
 
-CHUNKS=8
+CHUNKS=1
 
 ################ NaVid ################
 
-MODEL_PATH="model_zoo/navid-7b-full-224-video-fps-1-grid-2-r2r-rxr-training-split" 
+MODEL_PATH="/media/yang/T7/navid/model_zoo/navid-7b-full-224-video-fps-1-grid-2-r2r-rxr-training-split" 
 MODEL_NAME="navid" # uni-navid or navid
 EXP_SAVE="video-data" # use "data" to accelerate evaluation
 
 #R2R
-# CONFIG_PATH="VLN_CE/vlnce_baselines/config/r2r_baselines/navid_r2r.yaml"
+# CONFIG_PATH="VLN_CE/vlnce_baselines/config/r2r_baselines/navid_r2r.yaml"+
 # SAVE_PATH="tmp/navid-7b-full-224-video-fps-1-grid-2-r2r-rxr-training-10-15-split_on_r2r-120" 
 
 

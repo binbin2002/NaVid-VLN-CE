@@ -32,8 +32,8 @@ class NaVid_Agent(Agent):
         os.makedirs(os.path.join(self.result_path, "video"), exist_ok=True)
 
 
-        self.model_name = get_model_name_from_path(model_path)
-        self.tokenizer, self.model, self.image_processor, self.context_len = load_pretrained_model(model_path, None, get_model_name_from_path(model_path))
+        self.model_name = get_model_name_from_path(model_path) #get the model name from the path
+        self.tokenizer, self.model, self.image_processor, self.context_len = load_pretrained_model(model_path, None, get_model_name_from_path(model_path)) #load the model, tokenizer, image processor and context length
 
 
         print("Initialization Complete")

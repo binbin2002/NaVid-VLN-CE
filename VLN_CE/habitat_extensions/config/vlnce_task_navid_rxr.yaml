@@ -40,12 +40,12 @@ TASK:
   SPL:
     SUCCESS_DISTANCE: 3.0
   NDTW:
-    GT_PATH: /raid/data/episodes/RxR_VLNCE_v0/{split}/{split}_{role}_gt.json.gz
+    GT_PATH: /media/yang/T7/navid/data/datasets/RxR_VLNCE_v0/{split}/{split}_{role}_gt.json.gz
 DATASET:
   TYPE: RxR-VLN-CE-v1
   SPLIT: val_unseen
   ROLES: [guide]  # "*", "guide", "follower"
   LANGUAGES: [en-US, en-IN]  #  "*", "te-IN", "hi-IN", "en-US", "en-IN"
-  DATA_PATH: /raid/data/episodes/RxR_VLNCE_v0/{split}/{split}_{role}.json.gz
-  SCENES_DIR: /raid/data/scene_dataset/
+  DATA_PATH: /media/yang/T7/navid/data/datasets/RxR_VLNCE_v0/{split}/{split}_{role}.json.gz
+  SCENES_DIR: /media/yang/T7/navid/data/scene_dataset/
 
