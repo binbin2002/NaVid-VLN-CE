@@ -110,8 +110,8 @@ def evaluate_agent(config, split_id, dataset, model_path, result_path, model_nam
 
     num_episodes = len(env.episodes)
     
-    EARLY_STOP_ROTATION = config.EVAL.EARLY_STOP_ROTATION
-    EARLY_STOP_STEPS = config.EVAL.EARLY_STOP_STEPS
+    EARLY_STOP_ROTATION = config.EVAL.EARLY_STOP_ROTATION # 连续无进展旋转最大步数
+    EARLY_STOP_STEPS = config.EVAL.EARLY_STOP_STEPS  # 最多步数限制
 
     
     target_key = {"distance_to_goal", "success", "spl", "path_length", "oracle_success"}
@@ -138,14 +138,14 @@ def evaluate_agent(config, split_id, dataset, model_path, result_path, model_nam
                 continuse_rotation_count +=1 
             
             
-            action = agent.act(obs, info, env.current_episode.episode_id)
+            action = agent.act(obs, info, env.current_episode.episode_id) # main 评估逻辑，调用 agent 的 act 方法获取动作
             
             if continuse_rotation_count > EARLY_STOP_ROTATION or iter_step>EARLY_STOP_STEPS:
                 action = {"action": 0}
 
             
             iter_step+=1
-            obs = env.step(action)
+            obs = env.step(action) # 执行动作，获取下一个观察
             
         info = env.get_metrics()
         result_dict = dict()

@@ -15,7 +15,13 @@ class NaVidRosNode:
         self.agent = NaVid_Agent(model_path, result_path, require_map=require_map)
         self.episode_id = "ros_stream"
         self.last_action = {"action": 0}
-        self.instruction = rospy.get_param("~instruction", "Go to the bathroom with an open door, and find the toilet.")
+        self.prompt_template = rospy.get_param("~prompt_template", " Imagine you are a robot programmed for navigation tasks. You have been given a video of historical observations and an image of the current observation <image>. Your assigned task is: '{}'. Analyze this series of images to decide your next move, which could involve turning left or right by a specific degree or moving forward a certain distance.")
+        self.instruction = rospy.get_param("~instruction", " Imagine you are a robot programmed for navigation tasks. You have been given a video of historical observations and an image of the current observation <image>. Your assigned task is: Go to the bathroom with an open door, and find the toilet.. Analyze this series of images to decide your next move, which could involve turning left or right by a specific degree or moving forward a certain distance.")
+
+       
+        # 历史帧窗口长度，0 表示不裁剪（保留全部历史）
+        self.max_history = rospy.get_param("~max_history", 32)
+
         self.require_map = require_map
         self.sub = rospy.Subscriber(image_topic, Image, self.image_cb, queue_size=1)
         # 发布速度的 publisher
@@ -48,6 +54,12 @@ class NaVidRosNode:
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         # 打印新获得到的图片
         rospy.loginfo(f"Received image of shape: {rgb.shape}")
+        # 在调用 act 前可控历史窗口大小（裁剪 agent.rgb_list）
+        if self.max_history and self.max_history > 0:
+            # 仅保留最近 max_history-1 帧，当前帧会在 act 内追加
+            if len(self.agent.rgb_list) > self.max_history - 1:
+                self.agent.rgb_list = self.agent.rgb_list[-(self.max_history - 1):]
+                
         observations = {
             "rgb": rgb,
             "instruction": {"text": self.instruction}

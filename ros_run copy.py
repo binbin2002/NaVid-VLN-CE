@@ -21,11 +21,16 @@ class NaVidRosNode:
 
         # 发布速度的 publisher
         self.cmd_pub = rospy.Publisher("/cmd_vel", Twist, queue_size=10)
+        
         # 速度与执行时长参数（可通过 rosparam 调整）
         self.forward_speed = rospy.get_param("~forward_speed", 0.3)   # m/s
         self.turn_speed = rospy.get_param("~turn_speed", 0.5)         # rad/s
         self.move_duration = rospy.get_param("~move_duration", 1.0)   # s
 
+        self.forward_step = rospy.get_param("~forward_step", 0.25)      # m，每步前进距离
+        self.turn_step_deg = rospy.get_param("~turn_step_deg", 30.0)    # deg，每步转角
+
+        self.max_cmd_time = rospy.get_param("~max_cmd_time", 3.0)       # s，单步最大执行时间
         self.odom_topic = rospy.get_param("~odom_topic", "/odom")
           # 订阅里程计
         self.odom_x = 0.0
@@ -72,7 +77,7 @@ class NaVidRosNode:
         """计算两个角度的差值，结果在 [-pi, pi] 范围内"""
         return math.atan2(math.sin(a - b), math.cos(a - b))
     
-    
+
     def send_cmd(self, action_code: int):
         """
         0 → STOP：线速度/角速度都为 0
