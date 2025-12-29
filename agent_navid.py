@@ -248,7 +248,7 @@ class NaVid_Agent(Agent):
         self.rgb_list.append(rgb)
 
         if self.require_map:
-            top_down_map = maps.colorize_draw_agent_and_fit_to_height(info["top_down_map_vlnce"], rgb.shape[0])
+            top_down_map = maps.colorize_draw_agent_and_fit_to_height(info["top_down_map_vlnce"], rgb.shape[0]) #将当前RG和top down map拼接起来
             output_im = np.concatenate((rgb, top_down_map), axis=1)
 
         if len(self.pending_action_list) != 0 :
@@ -262,15 +262,15 @@ class NaVid_Agent(Agent):
             return {"action": temp_action}
 
 
-        navigation_qs = self.promt_template.format(observations["instruction"]["text"])
-        navigation = self.predict_inference(navigation_qs)
+        navigation_qs = self.promt_template.format(observations["instruction"]["text"]) #将指令填入模板中
+        navigation = self.predict_inference(navigation_qs) #模型根据历史帧+当前帧预测导航动作
         
         if self.require_map:
             img = self.addtext(output_im, observations["instruction"]["text"], navigation)
             self.topdown_map_list.append(img)
 
 
-        action_index, num = self.extract_result(navigation[:-1])
+        action_index, num = self.extract_result(navigation[:-1]) #解析模型输出，得到动作和参数
 
 
 

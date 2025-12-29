@@ -10,13 +10,13 @@ from nav_msgs.msg import Odometry
 import math
 
 class NaVidRosNode:
-    def __init__(self, model_path, result_path, require_map=False, image_topic="/camera/rgb/image_raw"):
+    def __init__(self, model_path, result_path, require_map=False, image_topic="/camera/rgb/image_raw",odom_topic="/Odometry"): 
         self.bridge = CvBridge()
         self.agent = NaVid_Agent(model_path, result_path, require_map=require_map)
         self.episode_id = "ros_stream"
         self.last_action = {"action": 0}
         self.prompt_template = rospy.get_param("~prompt_template", " Imagine you are a robot programmed for navigation tasks. You have been given a video of historical observations and an image of the current observation <image>. Your assigned task is: '{}'. Analyze this series of images to decide your next move, which could involve turning left or right by a specific degree or moving forward a certain distance.")
-        self.instruction = rospy.get_param("~instruction", " Imagine you are a robot programmed for navigation tasks. You have been given a video of historical observations and an image of the current observation <image>. Your assigned task is: Go to the bathroom with an open door, and find the toilet.. Analyze this series of images to decide your next move, which could involve turning left or right by a specific degree or moving forward a certain distance.")
+        self.instruction = rospy.get_param("~instruction", " Imagine you are a robot programmed for navigation tasks. You have been given a video of historical observations and an image of the current observation <image>. Your assigned task is: go to the blue box, turn right and go to the open door.. Analyze this series of images to decide your next move, which could involve turning left or right by a specific degree or moving forward a certain distance.")
 
        
         # 历史帧窗口长度，0 表示不裁剪（保留全部历史）
@@ -28,22 +28,21 @@ class NaVidRosNode:
         self.cmd_pub = rospy.Publisher("/cmd_vel", Twist, queue_size=10)
         
         # 速度与执行时长参数（可通过 rosparam 调整）
-        self.forward_speed = rospy.get_param("~forward_speed", 0.3)   # m/s
-        self.turn_speed = rospy.get_param("~turn_speed", 0.5)         # rad/s
+        self.forward_speed = rospy.get_param("~forward_speed", 0.2)   # m/s
+        self.turn_speed = rospy.get_param("~turn_speed", 0.2)         # rad/s
         self.move_duration = rospy.get_param("~move_duration", 1.0)   # s
-
         self.forward_step = rospy.get_param("~forward_step", 0.25)      # m，每步前进距离
-        self.turn_step_deg = rospy.get_param("~turn_step_deg", 30.0)    # deg，每步转角
+        self.turn_step_deg = rospy.get_param("~turn_step_deg", 15.0)    # deg，每步转角
+        self.max_cmd_time = rospy.get_param("~max_cmd_time", 100.0)       # s，单步最大执行时间
+    
 
-        self.max_cmd_time = rospy.get_param("~max_cmd_time", 2.0)       # s，单步最大执行时间
-        self.odom_topic = rospy.get_param("~odom_topic", "/odom")
           # 订阅里程计
         self.odom_x = 0.0
         self.odom_y = 0.0
         self.odom_yaw = 0.0
         self.has_odom = False
         self.is_busy = False  # 是否正在执行一次动作
-        self.odom_sub = rospy.Subscriber(self.odom_topic, Odometry, self.odom_cb, queue_size=50)
+        self.odom_sub = rospy.Subscriber(odom_topic, Odometry, self.odom_cb, queue_size=50)
 
 
     def image_cb(self, msg: Image):
@@ -52,13 +51,28 @@ class NaVidRosNode:
         # ROS Image -> OpenCV BGR -> RGB np.uint8
         bgr = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        
+        # resize 图片
+        rgb = cv2.resize(rgb, (640, 480), interpolation=cv2.INTER_AREA)
+        # 规范化为连续 uint8 HWC
+        # rgb = np.ascontiguousarray(rgb, dtype=np.uint8)
+
+        # # 严格校验
+        # if not isinstance(rgb, np.ndarray) or rgb.ndim != 3 or rgb.shape[2] != 3:
+        #     rospy.logerr(f"Invalid RGB ndim/shape: type={type(rgb)}, shape={getattr(rgb, 'shape', None)}")
+        #     return
+
         # 打印新获得到的图片
         rospy.loginfo(f"Received image of shape: {rgb.shape}")
+
         # 在调用 act 前可控历史窗口大小（裁剪 agent.rgb_list）
         if self.max_history and self.max_history > 0:
             # 仅保留最近 max_history-1 帧，当前帧会在 act 内追加
             if len(self.agent.rgb_list) > self.max_history - 1:
                 self.agent.rgb_list = self.agent.rgb_list[-(self.max_history - 1):]
+                # 同步清空已缓存的视频张量，避免历史错配引发 1D 形状错误
+                if hasattr(self.agent, "history_rgb_tensor"):
+                        self.agent.history_rgb_tensor = None
                 
         observations = {
             "rgb": rgb,
@@ -69,6 +83,7 @@ class NaVidRosNode:
 
         try:
             self.is_busy = True  # 标记忙碌，直到本次运动结束
+            rospy.loginfo(rgb.shape)
             action = self.agent.act(observations, info, episode_id=self.episode_id)
             self.last_action = action
             rospy.loginfo(f"NaVid action: {action}")
@@ -89,6 +104,8 @@ class NaVidRosNode:
         cosy_cosp = 1 - 2 * (q.y * q.y + q.z * q.z)
         self.odom_yaw = math.atan2(siny_cosp, cosy_cosp)
         self.has_odom = True
+    
+
     
     def angle_diff(self, a, b):
         """计算两个角度的差值，结果在 [-pi, pi] 范围内"""
@@ -117,7 +134,7 @@ class NaVidRosNode:
             elif action_code == 3:
                 twist.angular.z = -self.turn_speed
             start = rospy.Time.now()
-            rate = rospy.Rate(20)
+            rate = rospy.Rate(10)
             while (rospy.Time.now() - start).to_sec() < self.move_duration and not rospy.is_shutdown():
                 self.cmd_pub.publish(twist)
                 rate.sleep()
@@ -125,7 +142,7 @@ class NaVidRosNode:
             return
 
         # 里程计驱动
-        rate = rospy.Rate(30)
+        rate = rospy.Rate(10)
         twist = Twist()
         start_time = rospy.Time.now()
 
